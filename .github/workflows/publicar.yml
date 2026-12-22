@@ -1,0 +1,47 @@
+name: Testar e publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: publicar
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install openpyxl==3.1.5 "pyinstaller>=6.10,<7"
+      - name: Testes das contas, planilha e atualizador
+        run: python tests/test_core.py && python tests/test_atualizador.py
+      - name: Gerar o .exe
+        working-directory: CalculadoraFrete
+        run: |
+          printf 'API = "https://api.github.com"\nREPO = "%s"\n' "$GITHUB_REPOSITORY" > frete_core/_repo.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name CalculadoraFrete --add-data "dados/municipios.csv;dados" calc_frete.py
+      - name: Autoteste do .exe no Windows
+        working-directory: CalculadoraFrete/dist
+        run: |
+          python -c "import subprocess;subprocess.run(['CalculadoraFrete.exe','--autoteste','r.txt'],timeout=180)"
+          cat r.txt
+          grep -q '^OK' r.txt
+          rm r.txt
+          sha256sum CalculadoraFrete.exe | cut -d' ' -f1 > CalculadoraFrete.exe.sha256
+      - name: Publicar se a versão for nova
+        run: |
+          V=$(sed -n 's/^VERSAO = "\(.*\)"/\1/p' CalculadoraFrete/frete_core/__init__.py)
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "A versão $V já foi publicada."
+          else
+            gh release create "v$V" CalculadoraFrete/dist/CalculadoraFrete.exe CalculadoraFrete/dist/CalculadoraFrete.exe.sha256 --title "Versão $V" --notes-file NOVIDADES.txt --target "$GITHUB_SHA"
+          fi

@@ -1,0 +1,114 @@
+﻿CALCULADORA DE FRETE – COOPERTRAC (versão 1.2)
+================================================
+
+O programa calcula o piso ANTT da rota, quanto você precisa cobrar (ICMS e Coop por dentro),
+a gordura sobre o frete fechado, e grava cada carga numa planilha Excel junto com rotas,
+km, pedágios, placas e motorista.
+
+
+1) INSTALAR (uma vez só, não precisa de Python)
+-----------------------------------------------
+a) No GitHub, página do projeto > Releases, baixe o CalculadoraFrete.exe.
+b) Coloque numa pasta fixa, por exemplo Documentos\CalculadoraFrete.
+   Se você já usa a versão antiga, ponha na MESMA pasta, no lugar do .exe antigo:
+   planilha, rotas e chave continuam valendo.
+c) Crie um atalho: botão direito no .exe > Enviar para > Área de trabalho.
+Se aparecer "O Windows protegeu o computador": Mais informações > Executar assim mesmo.
+
+
+2) PRIMEIRA VEZ QUE ABRIR
+-------------------------
+a) Chave grátis para buscar a km pela internet (rota de caminhão):
+   - entre em https://account.heigit.org, crie a conta e gere uma chave do plano Standard
+     (grátis, 2.000 consultas por dia);
+   - no programa, aba Configurações: cole a chave, clique em "Testar chave" e depois em
+     "Salvar configurações".
+   Sem a chave o programa funciona igual: você só digita a km.
+
+b) Na primeira vez o programa cria a planilha Fretes_Coopertrac.xlsx nesta pasta.
+   Abra pelo botão "Abrir planilha" e vá na aba Parâmetros:
+   - "ICMS dentro do mesmo estado": preencha a alíquota dos estados em que você faz frete
+     dentro do estado (ex.: SC para SC). Confirme com a contabilidade. Entre estados o programa
+     já usa a regra fixa: 12%, ou 7% de Sul/Sudeste (sem ES) para Norte, Nordeste,
+     Centro-Oeste e ES.
+   - "Origem padrão": cidade de onde você mais carrega, escrita como "Itajaí - SC".
+   - Coop já vem 6%.
+   - Reforma tributária: CBS 10,4% + IBS 0,1% a partir de 01/01/2027, e a opção
+     "CBS/IBS entra na base do ICMS" (vem Sim). Confirme essa opção com a contabilidade.
+   Salve e feche o Excel.
+
+
+3) USO NO DIA A DIA
+-------------------
+1. Escolha origem e destino (comece a digitar o nome da cidade e escolha na lista).
+2. Km: se a rota já foi salva, aparece sozinha. Se não, clique em "Buscar km na internet"
+   (mostra a rota recomendada e a mais curta para caminhão) ou digite.
+3. Escolha o nº de eixos e o tipo de carga. O piso ANTT aparece na hora.
+4. Descarga, pedágio e outros custos: marque "no frete" se o item vai dentro do frete
+   (paga ICMS e Coop). Desmarcado = cobrado à parte do cliente.
+   O pedágio você digita na primeira vez (pegue num site grátis: Rotas Brasil, QualP ou
+   "Trace sua rota" do Sem Parar, escolhendo os eixos). O programa guarda por rota e nº de
+   eixos e preenche sozinho nas próximas vezes.
+5. Seguro: só se você preencher – em R$ ou em % do valor da NF.
+   CBS e IBS: preenchidos sozinhos pela data da carga (antes de 2027 ficam zerados).
+6. O quadro Resultado mostra:
+   - Frete mínimo (cooperado no piso): o mínimo a cobrar para pagar o piso ao cooperado
+     sem sobrar gordura.
+   - Frete mínimo (com valor do cooperado): o mesmo, com o valor que você acertou.
+   - Ao digitar o frete final: ICMS, Coop, seguro, cooperado, gordura (R$ e %), a CBS+IBS
+     por fora, o total do CT-e e o total a cobrar do cliente (CT-e + itens à parte).
+   - Avisos em vermelho: cooperado abaixo do piso, gordura negativa, frete abaixo do piso.
+7. Preencha placas e motorista quando souber e clique em "Salvar no Excel".
+   Dá para salvar uma cotação sem frete final e sem cooperado e completar depois no Excel:
+   as colunas de conta têm fórmula e recalculam sozinhas.
+
+
+4) COMO A CONTA É FEITA
+-----------------------
+Piso ANTT           = km x CCD + CC   (Tabela A, Portaria SUROC nº 22/2026)
+                      + retorno vazio (92% x CCD x km), só se marcado
+Frete mínimo        = (cooperado + seguro + itens no frete) ÷ (1 − ICMS − Coop)
+Gordura             = frete final − ICMS − Coop − seguro − cooperado − itens no frete
+CBS + IBS (por fora) = (CBS% + IBS%) x (frete final − ICMS)   (LC 214/2025, art. 12, § 2º, V)
+Total do CT-e       = frete final + CBS + IBS
+Total ao cliente    = total do CT-e + itens cobrados à parte
+ICMS e Coop são calculados sobre o frete final.
+Se "CBS/IBS entra na base do ICMS" = Sim, o ICMS passa a ser 12% do CT-e inteiro
+(frete + CBS + IBS); o programa resolve essa conta e mostra o ICMS efetivo sobre o frete. Se o valor do cooperado não for informado,
+a conta usa o piso ANTT no lugar dele.
+Se o veículo tiver um nº de eixos sem coeficiente na ANTT (ex.: 8), usa o nº imediatamente
+inferior, como manda a Resolução ANTT 5.867/2020.
+
+
+5) ATUALIZAÇÃO AUTOMÁTICA
+-------------------------
+Ao abrir, o programa procura versão nova no GitHub e pergunta se você quer atualizar.
+Clicando em Sim ele baixa, confere, testa, troca e abre de novo sozinho.
+Também dá para procurar em Configurações > Procurar atualização.
+Se algo falhar, você continua na versão atual. A planilha e as configurações não mudam.
+A versão trocada fica guardada como CalculadoraFrete_anterior.exe.
+Sem internet o programa abre normalmente.
+Coeficientes da ANTT, ICMS, Coop e CBS/IBS se trocam na aba Parâmetros, sem versão nova.
+O .exe gerado à mão pelo GERAR_PROGRAMA.bat não se atualiza.
+
+
+6) CUIDADOS
+-----------
+- Feche a planilha no Excel antes de clicar em "Salvar no Excel". Se estiver aberta, o
+  programa avisa e não perde nada: é só fechar e salvar de novo.
+- A cada gravação fica uma cópia na pasta "backup" (as 30 últimas).
+- Não coloque gráficos nem tabelas dinâmicas dentro desta planilha: o programa regrava o
+  arquivo e eles se perdem. Faça relatórios em outro arquivo que puxe dados deste.
+- Quando a ANTT publicar uma tabela nova, troque CCD e CC na aba Parâmetros. As cargas já
+  gravadas guardam o CCD e o CC usados no dia.
+- Para corrigir uma km ou um pedágio salvo, mude direto nas abas Rotas e Pedágios do Excel
+  ou exclua pela aba "Rotas e pedágios salvos" do programa.
+- Se aparecer algum erro, o programa grava um arquivo erro.log nesta pasta. Mande esse
+  arquivo para correção.
+
+Arquivos desta pasta:
+  calc_frete.py, frete_core\, dados\   código do programa (usados só para gerar o .exe)
+  GERAR_PROGRAMA.bat                   gera o CalculadoraFrete.exe
+  Fretes_Coopertrac.xlsx               a planilha (criada pelo programa na primeira vez)
+  config.json                          criado pelo programa (caminho da planilha e chave)
+  backup\                              cópias automáticas da planilha

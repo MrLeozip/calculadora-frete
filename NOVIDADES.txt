@@ -1,0 +1,1 @@
+- O programa passa a se atualizar sozinho: avisa quando sai versão nova e troca com um clique.

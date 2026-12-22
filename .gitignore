@@ -1,0 +1,12 @@
+__pycache__/
+*.xlsx
+!tests/fixtures/*.xlsx
+config.json
+backup/
+erro.log
+_repo.py
+*.exe
+build/
+dist/
+*.spec
+CalculadoraFrete_v1_0_backup/
