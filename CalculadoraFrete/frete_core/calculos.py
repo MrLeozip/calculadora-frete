@@ -64,8 +64,9 @@ def fmt_pct(fracao, casas=2):
 
 def coeficiente(tabela, tipo, eixos):
     """(ccd, cc, eixos_usados). Se não houver coeficiente para o nº de eixos, usa o nº de eixos
-    imediatamente inferior (Resolução ANTT 5.867/2020, art. 5º, § 5º). None se não houver nenhum."""
-    for e in range(int(eixos), 1, -1):
+    imediatamente inferior ou, se não existir, o superior (Resolução ANTT 5.867/2020, art. 5º, § 5º).
+    None se o tipo de carga não estiver na tabela."""
+    for e in [*range(int(eixos), 1, -1), *range(int(eixos) + 1, 10)]:
         if (tipo, e) in tabela:
             ccd, cc = tabela[(tipo, e)]
             return ccd, cc, e

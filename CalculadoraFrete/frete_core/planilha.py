@@ -14,7 +14,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from .dados import PORTARIA_ANTT, UFS, normalizar, tabela_a_inicial
+from .dados import PORTARIA_ANTT, UFS, normalizar, tabela_a_inicial, tabela_b_inicial
 
 ABA_CARGAS = "Carregamentos"
 ABA_ROTAS = "Rotas"
@@ -80,6 +80,9 @@ COLUNAS_CARGAS = [
     ("IBS (R$)", 12, MOEDA),                             # AS
     ("Total do CT-e (R$)", 14, MOEDA),                   # AT
     ("ICMS efetivo sobre o frete", 11, "0.0000%"),       # AU
+    # --- versão 1.3
+    ("Tipo de veículo", 20, None),                       # AV
+    ("Composição veicular?", 12, None),                  # AW
 ]
 
 # Padrões da reforma tributária (usados se a aba Parâmetros ainda não tiver o bloco)
@@ -147,6 +150,35 @@ def _bloco_reforma(p):
     p.column_dimensions["J"].width = 13
 
 
+TITULO_B = "Tipo de carga – Tabela B"
+
+
+def _linhas_coeficientes(p, r, linhas):
+    for tipo, eixos, ccd, cc in linhas:
+        for j, (v, fmt) in enumerate(((tipo, None), (eixos, "0"), (ccd, "0.0000"), (cc, "#,##0.00")), start=1):
+            c = p.cell(r, j, v)
+            c.font = Font(name=_FONTE, color="0000FF") if j > 2 else Font(name=_FONTE)
+            c.border = _BORDA
+            if fmt:
+                c.number_format = fmt
+        r += 1
+
+
+def _bloco_tabela_b(p):
+    """Tabela B abaixo da Tabela A (colunas A a D), separada por linhas em branco."""
+    r = p.max_row
+    while r > 1 and all(p.cell(r, c).value in (None, "") for c in range(1, 5)):
+        r -= 1
+    r += 3
+    p.cell(r, 1, "Tabela B – só o cavalo (Composição veicular = Não)").font = Font(name=_FONTE, bold=True)
+    for j, t in enumerate([TITULO_B, "Eixos", "CCD (R$/km)", "CC (R$)"], start=1):
+        c = p.cell(r + 1, j, t)
+        c.font = Font(name=_FONTE, bold=True)
+        c.fill = _CINZA
+        c.border = _BORDA
+    _linhas_coeficientes(p, r + 2, tabela_b_inicial())
+
+
 def migrar(wb):
     """Atualiza uma planilha da versão 1.0: novas colunas em Carregamentos e bloco da reforma em Parâmetros.
     Não mexe em nenhuma carga já gravada. Retorna True se mudou algo."""
@@ -167,6 +199,9 @@ def migrar(wb):
     p = wb[ABA_PARAM]
     if not any(p.cell(r, 9).value == "CBS (%)" for r in range(1, 30)):
         _bloco_reforma(p)
+        mudou = True
+    if not any(p.cell(r, 1).value == TITULO_B for r in range(1, p.max_row + 1)):
+        _bloco_tabela_b(p)
         mudou = True
     return mudou
 
@@ -275,6 +310,7 @@ def criar_planilha(caminho):
     p.column_dimensions["F"].width = 30
     p.column_dimensions["G"].width = 16
     _bloco_reforma(p)
+    _bloco_tabela_b(p)
     _salvar(wb, caminho, fazer_backup=False)
 
 
@@ -292,7 +328,8 @@ def ler_parametros(caminho):
     wb = load_workbook(caminho, data_only=True, read_only=True)
     try:
         p = wb[ABA_PARAM]
-        tabela, tipos = {}, []
+        tabela, tabela_b, tipos = {}, {}, []
+        destino = tabela
         coop, origem, internas = None, "", {}
         cbs, ibs, inicio, cbs_base = CBS_PADRAO, IBS_PADRAO, INICIO_CBS_PADRAO, CBS_NA_BASE_ICMS_PADRAO
         lendo_tabela = False
@@ -310,15 +347,16 @@ def ler_parametros(caminho):
                 inicio = j_.date() if isinstance(j_, dt.datetime) else (j_ if isinstance(j_, dt.date) else inicio)
             elif isinstance(i_, str) and i_.startswith("CBS/IBS entra na base do ICMS") and j_:
                 cbs_base = "Sim" if str(j_).strip().lower().startswith("s") else "Não"
-            if a == "Tipo de carga":
+            if a in ("Tipo de carga", TITULO_B):
                 lendo_tabela = True
+                destino = tabela if a == "Tipo de carga" else tabela_b
             elif lendo_tabela:
                 if a in (None, ""):
                     lendo_tabela = False
                 elif b is not None and c is not None and d is not None:
                     tipo = str(a).strip()
-                    tabela[(tipo, int(b))] = (float(c), float(d))
-                    if tipo not in tipos:
+                    destino[(tipo, int(b))] = (float(c), float(d))
+                    if destino is tabela and tipo not in tipos:
                         tipos.append(tipo)
             if f == "Coop (%)":
                 coop = _pct(g)
@@ -334,7 +372,9 @@ def ler_parametros(caminho):
                     lendo_icms = False
         if not tabela:
             raise ValueError("Não achei a tabela de coeficientes ANTT na aba Parâmetros.")
-        return {"tabela": tabela, "tipos": tipos, "coop": coop if coop is not None else 0.0,
+        if not tabela_b:            # planilha de versão anterior: ganha o bloco na próxima gravação
+            tabela_b = {(t, e): (ccd, cc) for t, e, ccd, cc in tabela_b_inicial()}
+        return {"tabela": tabela, "tabela_b": tabela_b, "tipos": tipos, "coop": coop if coop is not None else 0.0,
                 "origem_padrao": origem, "icms_internas": internas,
                 "cbs": cbs, "ibs": ibs, "inicio_cbs": inicio, "cbs_na_base_icms": cbs_base == "Sim"}
     finally:

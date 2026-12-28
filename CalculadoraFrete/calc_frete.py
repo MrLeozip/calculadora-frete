@@ -17,7 +17,7 @@ from frete_core import VERSAO, atualizador
 from frete_core import planilha as pl
 from frete_core.calculos import (calcular, coeficiente, fmt_brl, fmt_num, fmt_pct, ler_numero,
                                  piso_antt, valor_seguro)
-from frete_core.dados import EIXOS, Municipios, icms_padrao
+from frete_core.dados import EIXOS, VEICULOS, Municipios, icms_padrao, veiculo, veiculo_dos_eixos
 from frete_core.rotas import ErroRota, distancia_km
 
 NOME_PLANILHA = "Fretes_Coopertrac.xlsx"
@@ -297,6 +297,16 @@ class App:
         g.pack(fill="x", pady=(0, 6))
         g.columnconfigure(1, weight=1)
         self.v_eixos = self._var("6")
+        self.v_veiculo = self._var("Carreta (6 eixos)")
+        self.v_comp = self._var("Sim")
+        self.v_eixos.trace_add("write", lambda *a: self._mudou_eixos())
+        cb_veic = ttk.Combobox(g, textvariable=self.v_veiculo, values=[v[0] for v in VEICULOS], state="readonly")
+        cb_veic.bind("<<ComboboxSelected>>", lambda e: self._mudou_veiculo())
+        comp = ttk.Frame(g)
+        self.rb_comp = [ttk.Radiobutton(comp, text=t, value=v, variable=self.v_comp)
+                        for t, v in (("Sim (completa)", "Sim"), ("Não (só o cavalo)", "Não"))]
+        for rb in self.rb_comp:
+            rb.pack(side="left", padx=(0, 8))
         self.v_tipo = self._var("Carga Geral")
         self.v_rv = tk.BooleanVar(value=False)
         self.v_rv.trace_add("write", lambda *a: self._agendar())
@@ -304,12 +314,14 @@ class App:
                                 state="readonly", width=6)
         cb_eixos.bind("<<ComboboxSelected>>", lambda e: self._mudou_rota())
         self.cb_tipo = ttk.Combobox(g, textvariable=self.v_tipo, state="readonly")
-        self._linha(g, 0, "Nº de eixos", cb_eixos)
-        self._linha(g, 1, "Tipo de carga", self.cb_tipo)
+        self._linha(g, 0, "Tipo de veículo", cb_veic)
+        self._linha(g, 1, "Nº de eixos", cb_eixos)
+        self._linha(g, 2, "Composição?", comp)
+        self._linha(g, 3, "Tipo de carga", self.cb_tipo)
         ttk.Checkbutton(g, text="Retorno vazio (só contêiner ou frota dedicada)",
-                        variable=self.v_rv).grid(row=2, column=0, columnspan=2, sticky="w", pady=2)
+                        variable=self.v_rv).grid(row=4, column=0, columnspan=2, sticky="w", pady=2)
         self.l_piso = ttk.Label(g, text="", foreground="#555555", wraplength=330)
-        self.l_piso.grid(row=3, column=0, columnspan=2, sticky="w")
+        self.l_piso.grid(row=5, column=0, columnspan=2, sticky="w")
 
         # --- Motorista
         g = ttk.LabelFrame(esq, text=" Veículo e motorista ", padding=8)
@@ -702,6 +714,29 @@ class App:
             self.l_km["text"] = (f"Rota salva com {fmt_num(salvo[0], 1)} km. Você está usando outro valor: "
                                  "ao salvar a carga, a rota é atualizada com a km nova.")
 
+    def _mudou_veiculo(self):
+        """Escolheu o veículo: preenche os eixos (e o pedágio daquele nº de eixos)."""
+        v = veiculo(self.v_veiculo.get())
+        if v:
+            self.v_eixos.set(str(v[0]))
+            self._mudou_rota()
+
+    def _mudou_eixos(self):
+        """Trocou os eixos: se não combinam com o veículo, sugere o veículo. Caminhão simples = sempre Tabela A."""
+        try:
+            eixos = int(self.v_eixos.get())
+        except ValueError:
+            return
+        v = veiculo(self.v_veiculo.get())
+        if not v or v[0] != eixos:
+            self.v_veiculo.set(veiculo_dos_eixos(eixos))
+            v = veiculo(self.v_veiculo.get())
+        simples = bool(v and v[1])
+        if simples:
+            self.v_comp.set("Sim")
+        for rb in self.rb_comp:
+            rb["state"] = "disabled" if simples else "normal"
+
     def buscar_km(self):
         o, d = self.c_origem.cidade(), self.c_destino.cidade()
         if not o or not d:
@@ -767,6 +802,7 @@ class App:
             e["eixos"] = None
             erros.append("Escolha o nº de eixos")
         e["tipo"] = self.v_tipo.get()
+        e["veiculo"], e["composicao"] = self.v_veiculo.get(), self.v_comp.get()
         e["rv"] = self.v_rv.get()
         icms = self._num(self.v_icms, "ICMS", erros, obrigatorio=True)
         coop = self._num(self.v_coop, "Coop", erros, obrigatorio=True)
@@ -803,14 +839,15 @@ class App:
         # piso
         piso = coef = None
         if e["eixos"] and e["tipo"]:
-            coef = coeficiente(self.params["tabela"], e["tipo"], e["eixos"])
+            letra = "B" if e["composicao"] == "Não" else "A"
+            coef = coeficiente(self.params["tabela_b" if letra == "B" else "tabela"], e["tipo"], e["eixos"])
             if coef is None:
-                erros.append(f"A ANTT não tem coeficiente de '{e['tipo']}' para {e['eixos']} eixos ou menos")
+                erros.append(f"A ANTT não tem coeficiente de '{e['tipo']}' na Tabela {letra}")
                 self.l_piso["text"] = ""
             else:
                 ccd, cc, usados = coef
                 aviso = "" if usados == e["eixos"] else f"  · {e['eixos']} eixos não tem coeficiente: usando {usados} eixos"
-                self.l_piso["text"] = f"CCD R$ {fmt_num(ccd, 4)}/km · CC {fmt_brl(cc)}{aviso}"
+                self.l_piso["text"] = f"Tabela {letra} · CCD R$ {fmt_num(ccd, 4)}/km · CC {fmt_brl(cc)}{aviso}"
                 if e["km"] is not None:
                     piso = piso_antt(e["km"], ccd, cc, e["rv"])
         if piso is not None:
@@ -886,6 +923,7 @@ class App:
             "AK": self.v_cavalo.get().strip().upper(), "AL": self.v_carreta.get().strip().upper(),
             "AM": self.v_motorista.get().strip(), "AN": self.v_obs.get().strip(),
             "AO": e["cbs"], "AP": e["ibs"], "AQ": sn(e["cbs_base"]),
+            "AV": e["veiculo"], "AW": e["composicao"],
         }
         o, d, km = e["origem"], e["destino"], e["km"]
         salvo = self.rotas.get((o, d))
@@ -922,6 +960,7 @@ class App:
             v.set("")
         self.v_seg_tipo.set("")
         self.v_rv.set(False)
+        self.v_comp.set("Sim")
         self.v_data.set(dt.date.today().strftime("%d/%m/%Y"))
         self.c_destino.var.set("")
         self.v_km.set("")
@@ -1016,6 +1055,11 @@ def autoteste(relatorio):
             esperado = ["R$ 4.015,08", "R$ 6.329,25", "R$ 492,49  (8,5%)", "R$ 6.879,25"]
             if obtido != esperado:
                 raise RuntimeError(f"conta diferente: {obtido}")
+            app.v_comp.set("Não")
+            app.recalcular()
+            if app.res["piso"]["text"] != "R$ 3.620,07":
+                raise RuntimeError(f"piso da Tabela B diferente: {app.res['piso']['text']}")
+            app.v_comp.set("Sim")
             app.salvar()
             if len(pl.ler_rotas(app.cfg["planilha"])) != 1:
                 raise RuntimeError("a rota não foi gravada na planilha")

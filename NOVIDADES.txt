@@ -1,1 +1,3 @@
-- O programa passa a se atualizar sozinho: avisa quando sai versão nova e troca com um clique.
+- Escolha do tipo de veículo (truck, carreta, bitrem, rodotrem...), que já preenche os eixos.
+- Composição veicular Sim/Não: "Não" calcula o piso de quando é contratado só o cavalo (Tabela B da ANTT).
+- Correção: carga sem coeficiente para o nº de eixos nem abaixo dele agora usa o nº superior, como manda a ANTT.

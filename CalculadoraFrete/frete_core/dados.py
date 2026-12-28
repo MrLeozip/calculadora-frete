@@ -30,15 +30,65 @@ Carga Granel Pressurizada|-|-|-|7,1929;757,81|7,9452;784,82|-|9,9531;1052,26
 """
 _EIXOS_TABELA = [2, 3, 4, 5, 6, 7, 9]
 
+# Tabela B (contratação só do veículo automotor/unidade de tração) – mesma portaria. Eixos da composição inteira.
+_B_GERAL = "-|-|5,3538;533,40|6,0900;594,62|6,7863;608,99|7,2181;720,31|8,0379;773,22"
+_B_PERIGOSA = "-|-|5,7749;639,21|6,5111;700,42|7,2074;714,79|7,6574;831,13|8,4853;886,23"
+_TABELA_B_TXT = f"""
+Granel Sólido|{_B_GERAL}
+Granel Líquido|-|-|5,4189;533,40|6,1551;594,62|6,8514;608,99|7,2832;720,31|8,1030;773,22
+Frigorificada ou Aquecida|-|-|6,2988;584,04|7,1428;645,26|7,9617;659,62|8,4117;775,96|9,3892;831,06
+Conteinerizada|{_B_GERAL}
+Carga Geral|{_B_GERAL}
+Neogranel|{_B_GERAL}
+Perigosa (Granel Sólido)|-|-|6,1705;689,44|6,9067;750,65|7,6030;765,02|8,0530;881,36|8,8808;936,46
+Perigosa (Granel Líquido)|-|-|6,2156;701,84|6,9518;763,06|7,6481;777,43|8,0981;893,76|8,9259;948,87
+Perigosa (Frigorificada ou Aquecida)|-|-|6,9361;705,04|7,7801;766,25|8,5990;780,62|9,0727;903,48|10,0606;961,43
+Perigosa (Conteinerizada)|{_B_PERIGOSA}
+Perigosa (Carga Geral)|{_B_PERIGOSA}
+Carga Granel Pressurizada|-|-|-|6,0900;594,62|6,7863;608,99|-|8,0379;773,22
+"""
+
+# (nome, eixos da composição, é caminhão simples). O primeiro de cada nº de eixos é o sugerido
+# quando você troca só os eixos. Caminhão simples usa sempre a Tabela A.
+VEICULOS = [
+    ("Toco (2 eixos)", 2, True),
+    ("Truck (3 eixos)", 3, True),
+    ("Bitruck (4 eixos)", 4, True),
+    ("Carreta (4 eixos)", 4, False),
+    ("Carreta (5 eixos)", 5, False),
+    ("Carreta (6 eixos)", 6, False),
+    ("Carreta (7 eixos)", 7, False),
+    ("Bitrem (7 eixos)", 7, False),
+    ("Composição (8 eixos)", 8, False),
+    ("Rodotrem (9 eixos)", 9, False),
+]
+
+
+def veiculo(nome):
+    """(eixos, caminhão simples) do veículo escolhido, ou None."""
+    return next(((e, s) for n, e, s in VEICULOS if n == nome), None)
+
+
+def veiculo_dos_eixos(eixos):
+    return next((n for n, e, _s in VEICULOS if e == eixos), "")
+
 
 def _num(s):
     return float(s.replace(",", "."))
 
 
 def tabela_a_inicial():
+    return _ler_tabela(_TABELA_A_TXT)
+
+
+def tabela_b_inicial():
+    return _ler_tabela(_TABELA_B_TXT)
+
+
+def _ler_tabela(txt):
     """Lista de (tipo, eixos, ccd, cc) na ordem da tabela."""
     linhas = []
-    for linha in _TABELA_A_TXT.strip().splitlines():
+    for linha in txt.strip().splitlines():
         partes = linha.split("|")
         tipo = partes[0]
         for eixos, cel in zip(_EIXOS_TABELA, partes[1:]):

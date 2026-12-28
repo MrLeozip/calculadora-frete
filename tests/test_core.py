@@ -14,7 +14,7 @@ sys.path.insert(0, APP)
 from frete_core import planilha as pl  # noqa: E402
 from frete_core.calculos import (calcular, coeficiente, fmt_brl, ler_numero, piso_antt,  # noqa: E402
                                  r2, valor_seguro)
-from frete_core.dados import Municipios, icms_padrao, tabela_a_inicial  # noqa: E402
+from frete_core.dados import Municipios, icms_padrao, tabela_a_inicial, tabela_b_inicial  # noqa: E402
 from frete_core.rotas import ErroRota, distancia_km  # noqa: E402
 
 # Transcrição independente da Tabela A (Portaria SUROC 22/2026) feita a partir de outra fonte (targetlog.tech)
@@ -86,8 +86,9 @@ class TestTabelaANTT(unittest.TestCase):
         t = tabela()
         self.assertEqual(coeficiente(t, "Carga Geral", 8)[2], 7)
         self.assertEqual(coeficiente(t, "Carga Granel Pressurizada", 7)[2], 6)
-        self.assertIsNone(coeficiente(t, "Conteinerizada", 2))
-        self.assertIsNone(coeficiente(t, "Carga Granel Pressurizada", 4))
+        self.assertEqual(coeficiente(t, "Conteinerizada", 2)[2], 3)      # sem inferior: usa o superior
+        self.assertEqual(coeficiente(t, "Carga Granel Pressurizada", 4)[2], 5)
+        self.assertIsNone(coeficiente(t, "Inventada", 5))
 
 
 class TestContas(unittest.TestCase):
@@ -501,6 +502,64 @@ class TestAtualizacaoDaV10(unittest.TestCase):
         self.assertAlmostEqual(ws["AT4"].value, 6335.92, places=2)
         self.assertEqual(wb[pl.ABA_PARAM]["I6"].value, "CBS (%)")
         self.assertEqual(len(pl.ler_rotas(cam)), 2)       # rotas antigas preservadas
+
+
+# Texto da Portaria SUROC 22/2026 (PDF), 12 tipos na ordem oficial: CCD e CC para 4, 5, 6, 7 e 9 eixos
+PORTARIA_B = """
+5,3538 6,0900 6,7863 7,2181 8,0379 533,40 594,62 608,99 720,31 773,22
+5,4189 6,1551 6,8514 7,2832 8,1030 533,40 594,62 608,99 720,31 773,22
+6,2988 7,1428 7,9617 8,4117 9,3892 584,04 645,26 659,62 775,96 831,06
+5,3538 6,0900 6,7863 7,2181 8,0379 533,40 594,62 608,99 720,31 773,22
+5,3538 6,0900 6,7863 7,2181 8,0379 533,40 594,62 608,99 720,31 773,22
+5,3538 6,0900 6,7863 7,2181 8,0379 533,40 594,62 608,99 720,31 773,22
+6,1705 6,9067 7,6030 8,0530 8,8808 689,44 750,65 765,02 881,36 936,46
+6,2156 6,9518 7,6481 8,0981 8,9259 701,84 763,06 777,43 893,76 948,87
+6,9361 7,7801 8,5990 9,0727 10,0606 705,04 766,25 780,62 903,48 961,43
+5,7749 6,5111 7,2074 7,6574 8,4853 639,21 700,42 714,79 831,13 886,23
+5,7749 6,5111 7,2074 7,6574 8,4853 639,21 700,42 714,79 831,13 886,23
+- 6,0900 6,7863 - 8,0379 - 594,62 608,99 - 773,22
+"""
+
+
+class TestTabelaB(unittest.TestCase):
+    def test_bate_com_a_portaria(self):
+        tipos = list(dict.fromkeys(t for t, *_ in tabela_a_inicial()))
+        esperado = []
+        for tipo, linha in zip(tipos, PORTARIA_B.strip().splitlines()):
+            v = [None if x == "-" else float(x.replace(",", ".")) for x in linha.split()]
+            esperado += [(tipo, e, v[k], v[k + 5]) for k, e in enumerate((4, 5, 6, 7, 9)) if v[k]]
+        self.assertEqual(tabela_b_inicial(), esperado)
+        self.assertEqual(len(esperado), 58)
+
+    def test_piso_so_cavalo(self):
+        t = {(a, b): (c, d) for a, b, c, d in tabela_b_inicial()}
+        self.assertEqual(piso_antt(443.7, *coeficiente(t, "Carga Geral", 6)[:2]), 3620.07)
+        self.assertEqual(coeficiente(t, "Carga Geral", 8)[2], 7)
+
+    def test_planilha_nova_antiga_e_editada(self):
+        import shutil as sh
+        from openpyxl import load_workbook
+        d = tempfile.mkdtemp()
+        cam = os.path.join(d, "F.xlsx")
+        for origem in ("nova", "v1.0"):
+            if origem == "nova":
+                pl.criar_planilha(cam)
+            else:
+                sh.copy(os.path.join(AQUI, "fixtures", "planilha_v1_0.xlsx"), cam)
+            p = pl.ler_parametros(cam)
+            self.assertEqual((len(p["tabela"]), len(p["tabela_b"]), len(p["tipos"])), (78, 58, 12), origem)
+            for _ in range(2):          # gravar duas vezes não duplica o bloco
+                pl.salvar_carga(cam, {"E": "A - SC", "F": "B - SC", "G": 10, "AV": "Carreta (6 eixos)", "AW": "Não"})
+            wb = load_workbook(cam)
+            wp = wb[pl.ABA_PARAM]
+            blocos = [r for r in range(1, wp.max_row + 1) if wp.cell(r, 1).value == pl.TITULO_B]
+            self.assertEqual(len(blocos), 1, origem)
+            self.assertEqual(wb[pl.ABA_CARGAS]["AW1"].value, "Composição veicular?")
+            wp.cell(blocos[0] + 1, 3).value = 9.9
+            wb.save(cam)
+            p = pl.ler_parametros(cam)
+            self.assertEqual(p["tabela_b"][("Granel Sólido", 4)][0], 9.9)
+            self.assertEqual(p["tabela"][("Granel Sólido", 4)][0], 5.9476)     # a Tabela A não muda
 
 
 if __name__ == "__main__":
