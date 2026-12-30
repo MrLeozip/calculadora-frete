@@ -29,11 +29,11 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Start-Sleep 3
           python tests/foto_windows.py fotos
-      - uses: actions/upload-artifact@v4
+      - name: Guardar as fotos no ramo de prévia
         if: github.ref_name == 'previa'
-        with:
-          name: fotos
-          path: fotos
+        run: |
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add fotos && git commit -qm "Fotos da prévia" && git push -q origin HEAD:previa
       - name: Testes das contas, planilha e atualizador
         run: python tests/test_core.py && python tests/test_atualizador.py
       - name: Gerar o .exe
