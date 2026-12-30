@@ -18,11 +18,11 @@ from frete_core import planilha as pl
 from frete_core.calculos import (calcular, coeficiente, fmt_brl, fmt_num, fmt_pct, ler_numero,
                                  piso_antt, valor_seguro)
 from frete_core.dados import EIXOS, VEICULOS, Municipios, icms_padrao, veiculo, veiculo_dos_eixos
+from frete_core import visual as vis
+from frete_core.visual import Aviso, Nota, chave, e as px, f_texto, f_titulo, secao
 from frete_core.rotas import ErroRota, distancia_km
 
 NOME_PLANILHA = "Fretes_Coopertrac.xlsx"
-COR_ERRO = "#B00020"
-COR_OK = "#006100"
 
 
 # ------------------------------------------------------------------ pastas e configuração
@@ -108,8 +108,7 @@ class App:
     def __init__(self, raiz):
         self.raiz = raiz
         raiz.title(f"Calculadora de Frete – Coopertrac  (v{VERSAO})")
-        raiz.geometry("1260x700")
-        raiz.minsize(1100, 640)
+        vis.aplicar(raiz)
         self.cfg = Config()
         self.municipios = Municipios()
         self.params = None
@@ -131,15 +130,14 @@ class App:
 
         self.status = tk.StringVar()
         abas = ttk.Notebook(raiz)
-        abas.pack(fill="both", expand=True, padx=6, pady=(6, 0))
-        self.aba_calc = ttk.Frame(abas, padding=6)
-        self.aba_rotas = ttk.Frame(abas, padding=6)
-        self.aba_cfg = ttk.Frame(abas, padding=10)
-        abas.add(self.aba_calc, text="  Calcular frete  ")
-        abas.add(self.aba_rotas, text="  Rotas e pedágios salvos  ")
-        abas.add(self.aba_cfg, text="  Configurações  ")
-        ttk.Label(raiz, textvariable=self.status, anchor="w", relief="sunken", padding=(6, 2)).pack(
-            fill="x", side="bottom")
+        ttk.Label(raiz, textvariable=self.status, anchor="w", style="Status.TLabel").pack(fill="x", side="bottom")
+        abas.pack(fill="both", expand=True)
+        self.aba_calc = ttk.Frame(abas)
+        self.aba_rotas = ttk.Frame(abas, padding=px(16))
+        self.aba_cfg = ttk.Frame(abas, padding=px(16))
+        abas.add(self.aba_calc, text="Calcular frete")
+        abas.add(self.aba_rotas, text="Rotas e pedágios salvos")
+        abas.add(self.aba_cfg, text="Configurações")
 
         self._montar_calculo()
         self._montar_rotas()
@@ -236,11 +234,29 @@ class App:
         v.trace_add("write", lambda *a: self._agendar())
         return v
 
-    def _linha(self, frame, r, rotulo, widget, dica=None):
-        ttk.Label(frame, text=rotulo).grid(row=r, column=0, sticky="w", pady=2, padx=(0, 6))
-        widget.grid(row=r, column=1, sticky="we", pady=2)
-        if dica is not None:
-            dica.grid(row=r, column=2, sticky="w", padx=(6, 0))
+    def _linha(self, frame, r, rotulo, widget):
+        ttk.Label(frame, text=rotulo).grid(row=r, column=0, sticky="w", pady=px(2), padx=(0, px(8)))
+        widget.grid(row=r, column=1, columnspan=3, sticky="we", pady=px(2))
+
+    def _par(self, frame, r, rot1, w1, rot2, w2):
+        """Dois campos curtos na mesma linha."""
+        ttk.Label(frame, text=rot1).grid(row=r, column=0, sticky="w", pady=px(2), padx=(0, px(8)))
+        w1.grid(row=r, column=1, sticky="we", pady=px(2))
+        ttk.Label(frame, text=rot2).grid(row=r, column=2, sticky="e", pady=px(2), padx=px(8))
+        w2.grid(row=r, column=3, sticky="we", pady=px(2))
+
+    def _secao(self, coluna, titulo, rot=88, primeira=False):
+        g = secao(coluna, titulo, primeira)
+        g.columnconfigure(0, minsize=px(rot))
+        g.columnconfigure(1, weight=1)
+        g.columnconfigure(3, weight=1)
+        return g
+
+    def _campo(self, frame, var, larg=10, **kw):
+        return ttk.Entry(frame, textvariable=var, width=larg, font=f_texto(), **kw)
+
+    def _lista(self, frame, var, larg=10, **kw):
+        return ttk.Combobox(frame, textvariable=var, width=larg, font=f_texto(), **kw)
 
     def _agendar(self):
         if self._agendado:
@@ -250,134 +266,114 @@ class App:
     # -------------------------------------------------------------- aba calcular
     def _montar_calculo(self):
         f = self.aba_calc
+        f.rowconfigure(0, weight=1)
+        colunas = []
         for c in range(3):
-            f.columnconfigure(c, weight=1, uniform="col")
-        esq = ttk.Frame(f)
-        meio = ttk.Frame(f)
-        dir_ = ttk.Frame(f)
-        esq.grid(row=0, column=0, sticky="nsew", padx=4)
-        meio.grid(row=0, column=1, sticky="nsew", padx=4)
-        dir_.grid(row=0, column=2, sticky="nsew", padx=4)
+            q = ttk.Frame(f)
+            q.grid(row=0, column=c * 2, sticky="nswe")
+            f.columnconfigure(c * 2, weight=1, uniform="col")
+            q.pack_propagate(False)
+            q.grid_propagate(False)
+            colunas.append(q)
+            if c < 2:
+                ttk.Frame(f, style="Preto.TFrame", width=px(3)).grid(row=0, column=c * 2 + 1, sticky="ns")
+        esq, meio, dir_ = colunas
 
         # --- Carga
-        g = ttk.LabelFrame(esq, text=" Carga ", padding=8)
-        g.pack(fill="x", pady=(0, 6))
-        g.columnconfigure(1, weight=1)
+        g = self._secao(esq, "Carga", primeira=True)
         self.v_data = self._var(dt.date.today().strftime("%d/%m/%Y"))
         self.v_data.trace_add("write", lambda *a: self._cbs_padrao())
         self.v_cliente = self._var()
         self.v_doc = self._var()
         self.v_nf = self._var()
-        self.cb_cliente = ttk.Combobox(g, textvariable=self.v_cliente)
-        self._linha(g, 0, "Data", ttk.Entry(g, textvariable=self.v_data, width=12))
-        self._linha(g, 1, "Cliente", self.cb_cliente)
-        self._linha(g, 2, "NF / CT-e", ttk.Entry(g, textvariable=self.v_doc))
-        self._linha(g, 3, "Valor da NF (R$)", ttk.Entry(g, textvariable=self.v_nf))
+        self.cb_cliente = self._lista(g, self.v_cliente)
+        self._linha(g, 0, "Cliente", self.cb_cliente)
+        self._par(g, 1, "Data", self._campo(g, self.v_data), "NF / CT-e", self._campo(g, self.v_doc))
 
         # --- Rota
-        g = ttk.LabelFrame(esq, text=" Rota ", padding=8)
-        g.pack(fill="x", pady=(0, 6))
-        g.columnconfigure(1, weight=1)
-        self.c_origem = CampoCidade(g, self.municipios, self._mudou_rota)
-        self.c_destino = CampoCidade(g, self.municipios, self._mudou_rota)
+        g = self._secao(esq, "Rota")
+        self.c_origem = CampoCidade(g, self.municipios, self._mudou_rota, font=f_texto())
+        self.c_destino = CampoCidade(g, self.municipios, self._mudou_rota, font=f_texto())
         self._linha(g, 0, "Origem", self.c_origem)
         self._linha(g, 1, "Destino", self.c_destino)
         self.v_km = self._var()
         self.v_km.trace_add("write", lambda *a: self._aviso_km_ped())
         linha_km = ttk.Frame(g)
-        ttk.Entry(linha_km, textvariable=self.v_km, width=10).pack(side="left")
+        self._campo(linha_km, self.v_km, 9).pack(side="left", fill="y")
         self.bt_km = ttk.Button(linha_km, text="Buscar km na internet", command=self.buscar_km)
-        self.bt_km.pack(side="left", padx=6)
+        self.bt_km.pack(side="left", padx=(px(8), 0), fill="x", expand=True)
         self._linha(g, 2, "Km", linha_km)
-        self.l_km = ttk.Label(g, text="", foreground="#555555", wraplength=330)
-        self.l_km.grid(row=3, column=0, columnspan=2, sticky="w")
+        self.l_km = Nota(g, text="")
+        self.l_km.grid(row=3, column=0, columnspan=4, sticky="w")
 
         # --- Veículo
-        g = ttk.LabelFrame(esq, text=" Veículo e carga ", padding=8)
-        g.pack(fill="x", pady=(0, 6))
-        g.columnconfigure(1, weight=1)
+        g = self._secao(esq, "Veículo")
         self.v_eixos = self._var("6")
         self.v_veiculo = self._var("Carreta (6 eixos)")
         self.v_comp = self._var("Sim")
         self.v_eixos.trace_add("write", lambda *a: self._mudou_eixos())
-        cb_veic = ttk.Combobox(g, textvariable=self.v_veiculo, values=[v[0] for v in VEICULOS], state="readonly")
+        cb_veic = self._lista(g, self.v_veiculo, 18, values=[v[0] for v in VEICULOS], state="readonly", height=12)
         cb_veic.bind("<<ComboboxSelected>>", lambda e: self._mudou_veiculo())
-        comp = ttk.Frame(g)
-        self.rb_comp = [ttk.Radiobutton(comp, text=t, value=v, variable=self.v_comp)
-                        for t, v in (("Sim (completa)", "Sim"), ("Não (só o cavalo)", "Não"))]
-        for rb in self.rb_comp:
-            rb.pack(side="left", padx=(0, 8))
+        comp, self.rb_comp = chave(g, (("Sim, completa", "Sim"), ("Não, só o cavalo", "Não")), self.v_comp)
         self.v_tipo = self._var("Carga Geral")
         self.v_rv = tk.BooleanVar(value=False)
         self.v_rv.trace_add("write", lambda *a: self._agendar())
-        cb_eixos = ttk.Combobox(g, textvariable=self.v_eixos, values=[str(e) for e in EIXOS],
-                                state="readonly", width=6)
+        cb_eixos = self._lista(g, self.v_eixos, 3, values=[str(e) for e in EIXOS], state="readonly")
         cb_eixos.bind("<<ComboboxSelected>>", lambda e: self._mudou_rota())
-        self.cb_tipo = ttk.Combobox(g, textvariable=self.v_tipo, state="readonly")
-        self._linha(g, 0, "Tipo de veículo", cb_veic)
-        self._linha(g, 1, "Nº de eixos", cb_eixos)
-        self._linha(g, 2, "Composição?", comp)
-        self._linha(g, 3, "Tipo de carga", self.cb_tipo)
+        self.cb_tipo = self._lista(g, self.v_tipo, state="readonly", height=12)
+        self.desenho = vis.Caminhao(g)
+        self.desenho.grid(row=0, column=0, columnspan=4, sticky="we", pady=(0, px(4)))
+        self._par(g, 1, "Tipo", cb_veic, "Eixos", cb_eixos)
+        self._linha(g, 2, "Composição", comp)
+        self._linha(g, 3, "Carga", self.cb_tipo)
         ttk.Checkbutton(g, text="Retorno vazio (só contêiner ou frota dedicada)",
-                        variable=self.v_rv).grid(row=4, column=0, columnspan=2, sticky="w", pady=2)
-        self.l_piso = ttk.Label(g, text="", foreground="#555555", wraplength=330)
-        self.l_piso.grid(row=5, column=0, columnspan=2, sticky="w")
+                        variable=self.v_rv).grid(row=4, column=0, columnspan=4, sticky="w", pady=px(2))
+        self.l_piso = Nota(g, text="")
+        self.l_piso.grid(row=5, column=0, columnspan=4, sticky="w")
 
         # --- Motorista
-        g = ttk.LabelFrame(esq, text=" Veículo e motorista ", padding=8)
-        g.pack(fill="x", pady=(0, 6))
-        g.columnconfigure(1, weight=1)
+        g = self._secao(esq, "Motorista")
         self.v_cavalo = self._var()
         self.v_carreta = self._var()
         self.v_motorista = self._var()
-        self._linha(g, 0, "Placa cavalo", ttk.Entry(g, textvariable=self.v_cavalo, width=12))
-        self._linha(g, 1, "Placa carreta", ttk.Entry(g, textvariable=self.v_carreta, width=12))
-        self._linha(g, 2, "Motorista", ttk.Entry(g, textvariable=self.v_motorista))
+        self._linha(g, 0, "Nome", self._campo(g, self.v_motorista))
+        self._par(g, 1, "Placa cavalo", self._campo(g, self.v_cavalo, 9), "Carreta", self._campo(g, self.v_carreta, 9))
 
         # --- Impostos
-        g = ttk.LabelFrame(meio, text=" Impostos e taxas ", padding=8)
-        g.pack(fill="x", pady=(0, 6))
-        g.columnconfigure(1, weight=1)
+        g = self._secao(meio, "Impostos e taxas", 62, primeira=True)
         self.v_icms = self._var()
         self.v_coop = self._var()
-        e_icms = ttk.Entry(g, textvariable=self.v_icms, width=8)
+        e_icms = self._campo(g, self.v_icms, 7)
         e_icms.bind("<KeyPress>", self._icms_digitado)
-        self.l_icms = ttk.Label(g, text="", foreground="#555555", wraplength=230)
-        self._linha(g, 0, "ICMS (%)", e_icms, self.l_icms)
-        self._linha(g, 1, "Coop (%)", ttk.Entry(g, textvariable=self.v_coop, width=8))
+        self._par(g, 0, "ICMS %", e_icms, "Coop %", self._campo(g, self.v_coop, 7))
+        self.l_icms = Nota(g, text="")
+        self.l_icms.grid(row=1, column=0, columnspan=4, sticky="w")
         self.v_cbs = self._var()
         self.v_ibs = self._var()
         self.v_cbs_base = tk.BooleanVar(value=True)
         self.v_cbs_base.trace_add("write", lambda *a: self._agendar())
-        e_cbs = ttk.Entry(g, textvariable=self.v_cbs, width=8)
-        e_ibs = ttk.Entry(g, textvariable=self.v_ibs, width=8)
+        e_cbs = self._campo(g, self.v_cbs, 7)
+        e_ibs = self._campo(g, self.v_ibs, 7)
         for ent in (e_cbs, e_ibs):
             ent.bind("<KeyPress>", self._cbs_digitado)
-        self.l_cbs = ttk.Label(g, text="", foreground="#555555", wraplength=230)
-        self._linha(g, 2, "CBS (%) – por fora", e_cbs, self.l_cbs)
-        self._linha(g, 3, "IBS (%) – por fora", e_ibs)
+        self._par(g, 2, "CBS %", e_cbs, "IBS %", e_ibs)
+        self.l_cbs = Nota(g, text="")
+        self.l_cbs.grid(row=3, column=0, columnspan=4, sticky="w")
         ttk.Checkbutton(g, text="CBS/IBS entra na base do ICMS (ver Parâmetros)",
-                        variable=self.v_cbs_base).grid(row=4, column=0, columnspan=3, sticky="w", pady=(2, 0))
+                        variable=self.v_cbs_base).grid(row=4, column=0, columnspan=4, sticky="w", pady=px(2))
 
         # --- Seguro
-        g = ttk.LabelFrame(meio, text=" Seguro (só se você preencher) ", padding=8)
-        g.pack(fill="x", pady=(0, 6))
+        g = self._secao(meio, "Seguro", 62)
         self.v_seg_tipo = self._var("")
         self.v_seg = self._var()
-        linha = ttk.Frame(g)
-        linha.pack(fill="x")
-        for txt, val in (("Sem seguro", ""), ("Valor em R$", "R$"), ("% da NF", "% NF")):
-            ttk.Radiobutton(linha, text=txt, value=val, variable=self.v_seg_tipo).pack(side="left", padx=(0, 10))
-        linha2 = ttk.Frame(g)
-        linha2.pack(fill="x", pady=(4, 0))
-        ttk.Label(linha2, text="Valor:").pack(side="left")
-        ttk.Entry(linha2, textvariable=self.v_seg, width=12).pack(side="left", padx=6)
-        self.l_seg = ttk.Label(linha2, text="", foreground="#555555")
-        self.l_seg.pack(side="left")
+        tipo_seg, _b = chave(g, (("Sem seguro", ""), ("Valor em R$", "R$"), ("% da NF", "% NF")), self.v_seg_tipo)
+        tipo_seg.grid(row=0, column=0, columnspan=4, sticky="we", pady=px(2))
+        self._par(g, 1, "Valor", self._campo(g, self.v_seg, 9), "Valor da NF R$", self._campo(g, self.v_nf, 11))
+        self.l_seg = Aviso(g, text="")
+        self.l_seg.grid(row=2, column=0, columnspan=4, sticky="w")
 
         # --- Custos
-        g = ttk.LabelFrame(meio, text=" Custos da viagem ", padding=8)
-        g.pack(fill="x", pady=(0, 6))
+        g = self._secao(meio, "Custos da viagem", 62)
         self.v_desc = self._var()
         self.v_desc_in = tk.BooleanVar(value=False)
         self.v_ped = self._var()
@@ -387,74 +383,107 @@ class App:
         self.v_out_in = tk.BooleanVar(value=False)
         for v in (self.v_desc_in, self.v_ped_in, self.v_out_in):
             v.trace_add("write", lambda *a: self._agendar())
-        ttk.Label(g, text="Marque 'no frete' se o item vai dentro do frete (paga ICMS e Coop). "
-                          "Desmarcado = cobrado à parte.", foreground="#555555",
-                  wraplength=380).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 4))
-        for r, (rot, var, var_in) in enumerate((("Descarga (R$)", self.v_desc, self.v_desc_in),
-                                                ("Pedágio (R$)", self.v_ped, self.v_ped_in),
-                                                ("Outros custos (R$)", self.v_out, self.v_out_in)), start=1):
-            ttk.Label(g, text=rot).grid(row=r, column=0, sticky="w", pady=2)
-            ttk.Entry(g, textvariable=var, width=12).grid(row=r, column=1, sticky="w", padx=6)
-            ttk.Checkbutton(g, text="no frete", variable=var_in).grid(row=r, column=2, sticky="w")
+        for r, (rot, var, var_in) in enumerate((("Descarga R$", self.v_desc, self.v_desc_in),
+                                                ("Pedágio R$", self.v_ped, self.v_ped_in),
+                                                ("Outros R$", self.v_out, self.v_out_in))):
+            ttk.Label(g, text=rot).grid(row=r, column=0, sticky="w", pady=px(2), padx=(0, px(8)))
+            self._campo(g, var, 10).grid(row=r, column=1, sticky="we", pady=px(2), padx=(0, px(8)))
+            onde, _b = chave(g, (("À parte", 0), ("No frete", 1)), var_in)
+            onde.grid(row=r, column=2, columnspan=2, sticky="we", pady=px(2))
         ttk.Checkbutton(g, text="Guardar este pedágio para a rota e nº de eixos",
-                        variable=self.v_ped_salvar).grid(row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
-        self.l_ped = ttk.Label(g, text="", foreground="#555555", wraplength=380)
-        self.l_ped.grid(row=5, column=0, columnspan=3, sticky="w")
+                        variable=self.v_ped_salvar).grid(row=4, column=0, columnspan=4, sticky="w", pady=px(2))
+        self.l_ped = Nota(g, text="")
+        self.l_ped.grid(row=5, column=0, columnspan=4, sticky="w")
 
         # --- Negociação
-        g = ttk.LabelFrame(meio, text=" Negociação ", padding=8)
-        g.pack(fill="x", pady=(0, 6))
-        g.columnconfigure(1, weight=1)
+        g = self._secao(meio, "Negociação", 62)
         self.v_coopdo = self._var()
         self.v_final = self._var()
-        self._linha(g, 0, "Valor acertado com o cooperado (R$)", ttk.Entry(g, textvariable=self.v_coopdo, width=14))
-        self._linha(g, 1, "Frete final cobrado do cliente (R$)", ttk.Entry(g, textvariable=self.v_final, width=14))
         self.v_obs = self._var()
-        self._linha(g, 2, "Observação", ttk.Entry(g, textvariable=self.v_obs))
+        self._linha(g, 0, "Valor acertado com o cooperado R$", self._campo(g, self.v_coopdo, 12))
+        self._linha(g, 1, "Frete final cobrado do cliente R$", self._campo(g, self.v_final, 12))
+        self._linha(g, 2, "Observação", self._campo(g, self.v_obs))
 
-        # --- Resultado
-        g = ttk.LabelFrame(dir_, text=" Resultado ", padding=10)
-        g.pack(fill="both", expand=True)
-        g.columnconfigure(1, weight=1)
+        self._montar_resultado(dir_)
+
+    def _montar_resultado(self, col):
+        """Placa de rodovia (destino, km, piso e mínimos), conta, gordura e total."""
         self.res = {}
-        linhas = [
-            ("piso", "Piso ANTT", True),
-            ("min_piso", "Frete mínimo (cooperado no piso)", True),
-            ("min_coop", "Frete mínimo (com valor do cooperado)", True),
-            ("sep1", None, False),
-            ("final", "Frete final cobrado", False),
-            ("icms", "(−) ICMS", False),
-            ("coop", "(−) Coop", False),
-            ("seguro", "(−) Seguro", False),
-            ("cooperado", "(−) Cooperado", False),
-            ("no_frete", "(−) Itens dentro do frete", False),
-            ("gordura", "= Gordura", True),
-            ("sep2", None, False),
-            ("cbs", "(+) CBS + IBS (por fora)", False),
-            ("cte", "Total do CT-e", False),
-            ("a_parte", "(+) Itens cobrados à parte", False),
-            ("total", "Total a cobrar do cliente", True),
-        ]
-        fonte_b = ("Segoe UI", 11, "bold")
-        fonte_n = ("Segoe UI", 10)
-        for r, (k, rot, negrito) in enumerate(linhas):
-            if rot is None:
-                ttk.Separator(g).grid(row=r, column=0, columnspan=2, sticky="we", pady=6)
-                continue
-            ttk.Label(g, text=rot, font=fonte_b if negrito else fonte_n).grid(row=r, column=0, sticky="w", pady=1)
-            lab = ttk.Label(g, text="—", font=fonte_b if negrito else fonte_n, anchor="e")
-            lab.grid(row=r, column=1, sticky="e", pady=1)
-            self.res[k] = lab
-        self.l_alertas = ttk.Label(g, text="", foreground=COR_ERRO, wraplength=360, justify="left")
-        self.l_alertas.grid(row=len(linhas), column=0, columnspan=2, sticky="w", pady=(8, 0))
-        self.l_falta = ttk.Label(g, text="", foreground="#666666", wraplength=360, justify="left")
-        self.l_falta.grid(row=len(linhas) + 1, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
-        botoes = ttk.Frame(dir_)
-        botoes.pack(fill="x", pady=(8, 0))
-        ttk.Button(botoes, text="Salvar no Excel", command=self.salvar).pack(side="left", padx=(0, 6), ipady=4)
-        ttk.Button(botoes, text="Abrir planilha", command=self.abrir_planilha).pack(side="left", padx=6, ipady=4)
-        ttk.Button(botoes, text="Nova carga", command=self.nova_carga).pack(side="left", padx=6, ipady=4)
+        def linha(quadro, r, chave_, rotulo, estilo, fonte_rot, fonte_val, pady=1):
+            ttk.Label(quadro, text=rotulo, style=estilo, font=fonte_rot).grid(
+                row=r, column=0, sticky="w", padx=(px(14), 0), pady=px(pady))
+            lab = ttk.Label(quadro, text="—", style=estilo, font=fonte_val, anchor="e")
+            lab.grid(row=r, column=1, sticky="e", padx=(0, px(14)), pady=px(pady))
+            quadro.columnconfigure(1, weight=1)
+            self.res[chave_] = lab
+
+        botoes = ttk.Frame(col, padding=(px(14), px(10)))
+        botoes.pack(side="bottom", fill="x")
+        botoes.columnconfigure(0, weight=1)
+        for c, (txt, estilo, acao) in enumerate((("Salvar no Excel", "Principal.TButton", self.salvar),
+                                                 ("Nova carga", "Alto.TButton", self.nova_carga),
+                                                 ("Abrir planilha", "Alto.TButton", self.abrir_planilha))):
+            ttk.Button(botoes, text=txt, style=estilo, command=acao, width=0).grid(
+                row=0, column=c, sticky="nswe", padx=(px(8) if c else 0, 0))
+
+        # a placa: verde, com o filete branco das placas de rodovia
+        placa = ttk.Frame(col, style="Placa.TFrame", padding=px(7))
+        placa.pack(fill="x")
+        filete = tk.Frame(placa, bg=vis.VERDE, highlightthickness=px(3), highlightbackground=vis.BRANCO,
+                          highlightcolor=vis.BRANCO)
+        filete.pack(fill="both")
+        self.l_destino = ttk.Label(filete, style="Placa.TLabel", font=f_titulo(23))
+        self.l_destino.grid(row=0, column=0, columnspan=2, sticky="w", padx=px(14), pady=(px(7), 0))
+        self.l_saida = ttk.Label(filete, style="Placa.TLabel", font=f_texto(15))
+        self.l_saida.grid(row=1, column=0, columnspan=2, sticky="w", padx=px(14), pady=(0, px(6)))
+        linha(filete, 2, "piso", "Piso ANTT", "Placa.TLabel", f_texto(16, True), f_titulo(18))
+        linha(filete, 3, "min_piso", "Frete mínimo pagando o piso", "Placa.TLabel", f_texto(16, True), f_titulo(18))
+        linha(filete, 4, "min_coop", "Frete mínimo com o valor acertado", "Placa.TLabel", f_texto(16, True),
+              f_titulo(18))
+        ttk.Frame(filete, style="Placa.TFrame", height=px(7)).grid(row=5, column=0)
+
+        conta = ttk.Frame(col, style="Conta.TFrame", padding=(0, px(6)))
+        conta.pack(fill="x")
+        linha(conta, 0, "final", "Frete final cobrado", "Conta.TLabel", f_texto(15, True), f_texto(16, True), 0)
+        for r, (k, rot) in enumerate((("icms", "menos ICMS"), ("coop", "menos Coop"), ("seguro", "menos seguro"),
+                                      ("cooperado", "menos cooperado"),
+                                      ("no_frete", "menos itens dentro do frete")), start=1):
+            linha(conta, r, k, rot, "Conta.TLabel", f_texto(15), f_texto(16), 0)
+
+        self.q_gordura = ttk.Frame(col, style="Gordura.TFrame", padding=(0, px(5)))
+        self.q_gordura.pack(fill="x")
+        linha(self.q_gordura, 0, "gordura", "Gordura", "Gordura.TLabel", f_titulo(20), f_titulo(24))
+
+        conta = ttk.Frame(col, style="Conta.TFrame", padding=(0, px(6)))
+        conta.pack(fill="x")
+        for r, (k, rot) in enumerate((("cbs", "mais CBS + IBS (por fora)"), ("cte", "Total do CT-e"),
+                                      ("a_parte", "mais itens cobrados à parte"))):
+            linha(conta, r, k, rot, "Conta.TLabel", f_texto(15), f_texto(16), 0)
+        barra = ttk.Frame(col, style="Barra.TFrame", padding=(0, px(6)))
+        barra.pack(fill="x")
+        linha(barra, 0, "total", "Total a cobrar do cliente", "Barra.TLabel", f_texto(16, True), f_titulo(20))
+
+        avisos = ttk.Frame(col)
+        avisos.pack(fill="x")
+        avisos.columnconfigure(0, weight=1)
+        self.l_alertas = Aviso(avisos, text="", style="Aviso.TLabel")
+        self.l_alertas.grid(row=0, column=0, sticky="we")
+        self.l_falta = Aviso(avisos, text="", padding=(px(14), px(6)))
+        self.l_falta.grid(row=1, column=0, sticky="we")
+
+    def _pintar_resultado(self, gordura=None):
+        """Placa com a rota da tela e a gordura: amarela quando sobra, vermelha quando falta."""
+        o, d = self.c_origem.cidade(), self.c_destino.cidade()
+        km = self.v_km.get().strip()
+        destino = d or "Escolha o destino"
+        self.l_destino.configure(text=destino, font=f_titulo(23 if len(destino) <= 24 else 17 if len(destino) <= 33 else 13))
+        self.l_saida["text"] = (f"{km} km saindo de {o}" if o and km else f"saindo de {o}" if o else "Escolha a origem")
+        estilo = "Prejuizo" if gordura is not None and gordura < 0 else "Gordura"
+        self.q_gordura.configure(style=f"{estilo}.TFrame")
+        for w in self.q_gordura.winfo_children():
+            w.configure(style=f"{estilo}.TLabel")
+        self.desenho.mostrar(self.v_veiculo.get(), self.v_comp.get())
 
     # -------------------------------------------------------------- aba rotas
     def _montar_rotas(self):
@@ -462,29 +491,29 @@ class App:
         f.columnconfigure(0, weight=3)
         f.columnconfigure(1, weight=2)
         f.rowconfigure(1, weight=1)
-        ttk.Label(f, text="Rotas (km)", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w")
-        ttk.Label(f, text="Pedágios (por rota e nº de eixos)", font=("Segoe UI", 10, "bold")).grid(
-            row=0, column=1, sticky="w", padx=(10, 0))
+        ttk.Label(f, text="Rotas", style="Secao.TLabel").grid(row=0, column=0, sticky="w", pady=(0, px(8)))
+        ttk.Label(f, text="Pedágios por nº de eixos", style="Secao.TLabel").grid(
+            row=0, column=1, sticky="w", padx=(px(16), 0), pady=(0, px(8)))
         self.tv_rotas = ttk.Treeview(f, columns=("o", "d", "km", "fonte", "data"), show="headings")
-        for c, t, w in (("o", "Origem", 200), ("d", "Destino", 200), ("km", "Km", 70),
-                        ("fonte", "Fonte", 170), ("data", "Atualizado", 90)):
+        for c, t, w in (("o", "Origem", 170), ("d", "Destino", 170), ("km", "Km", 60),
+                        ("fonte", "Fonte", 180), ("data", "Atualizado", 90)):
             self.tv_rotas.heading(c, text=t)
-            self.tv_rotas.column(c, width=w, anchor="e" if c == "km" else "w")
+            self.tv_rotas.column(c, width=px(w), anchor="e" if c == "km" else "w")
         self.tv_rotas.grid(row=1, column=0, sticky="nsew")
         self.tv_ped = ttk.Treeview(f, columns=("o", "d", "e", "v", "data"), show="headings")
-        for c, t, w in (("o", "Origem", 170), ("d", "Destino", 170), ("e", "Eixos", 50),
+        for c, t, w in (("o", "Origem", 140), ("d", "Destino", 140), ("e", "Eixos", 50),
                         ("v", "Pedágio", 90), ("data", "Atualizado", 90)):
             self.tv_ped.heading(c, text=t)
-            self.tv_ped.column(c, width=w, anchor="e" if c in ("e", "v") else "w")
-        self.tv_ped.grid(row=1, column=1, sticky="nsew", padx=(10, 0))
+            self.tv_ped.column(c, width=px(w), anchor="e" if c in ("e", "v") else "w")
+        self.tv_ped.grid(row=1, column=1, sticky="nsew", padx=(px(16), 0))
         b = ttk.Frame(f)
-        b.grid(row=2, column=0, columnspan=2, sticky="w", pady=8)
-        ttk.Button(b, text="Usar rota selecionada", command=self.usar_rota).pack(side="left", padx=(0, 6))
-        ttk.Button(b, text="Excluir rota selecionada", command=lambda: self.excluir(pl.ABA_ROTAS)).pack(side="left", padx=6)
-        ttk.Button(b, text="Excluir pedágio selecionado", command=lambda: self.excluir(pl.ABA_PEDAGIOS)).pack(side="left", padx=6)
-        ttk.Button(b, text="Recarregar da planilha", command=lambda: self._carregar_planilha(forcar=True)).pack(side="left", padx=6)
+        b.grid(row=2, column=0, columnspan=2, sticky="w", pady=px(12))
+        ttk.Button(b, text="Usar rota selecionada", command=self.usar_rota).pack(side="left", padx=(0, px(8)))
+        ttk.Button(b, text="Excluir rota selecionada", command=lambda: self.excluir(pl.ABA_ROTAS)).pack(side="left", padx=(0, px(8)))
+        ttk.Button(b, text="Excluir pedágio selecionado", command=lambda: self.excluir(pl.ABA_PEDAGIOS)).pack(side="left", padx=(0, px(8)))
+        ttk.Button(b, text="Recarregar da planilha", command=lambda: self._carregar_planilha(forcar=True)).pack(side="left", padx=(0, px(8)))
         ttk.Label(f, text="Dica: você também pode corrigir km e pedágios direto nas abas Rotas e Pedágios do Excel.",
-                  foreground="#555555").grid(row=3, column=0, columnspan=2, sticky="w")
+                  style="Nota.TLabel").grid(row=3, column=0, columnspan=2, sticky="w")
 
     # -------------------------------------------------------------- aba configurações
     def _montar_config(self):
@@ -492,22 +521,29 @@ class App:
         f.columnconfigure(1, weight=1)
         self.v_cfg_plan = tk.StringVar(value=self.cfg["planilha"])
         self.v_cfg_chave = tk.StringVar(value=self.cfg["chave_ors"])
-        ttk.Label(f, text="Planilha Excel").grid(row=0, column=0, sticky="w", pady=4)
-        ttk.Entry(f, textvariable=self.v_cfg_plan).grid(row=0, column=1, sticky="we", pady=4)
-        ttk.Button(f, text="Escolher...", command=self._escolher_planilha).grid(row=0, column=2, padx=6)
-        ttk.Label(f, text="Chave openrouteservice").grid(row=1, column=0, sticky="w", pady=4)
-        ttk.Entry(f, textvariable=self.v_cfg_chave).grid(row=1, column=1, sticky="we", pady=4)
-        ttk.Button(f, text="Testar chave", command=self.testar_chave).grid(row=1, column=2, padx=6)
+        ttk.Label(f, text="Planilha e rotas", style="Secao.TLabel").grid(
+            row=0, column=0, columnspan=3, sticky="w", pady=(0, px(8)))
+        larg = dict(padx=(px(8), 0), sticky="we")
+        ttk.Label(f, text="Planilha Excel").grid(row=1, column=0, sticky="w", pady=px(4), padx=(0, px(16)))
+        self._campo(f, self.v_cfg_plan).grid(row=1, column=1, sticky="we", pady=px(4))
+        ttk.Button(f, text="Escolher planilha", command=self._escolher_planilha).grid(row=1, column=2, **larg)
+        ttk.Label(f, text="Chave openrouteservice").grid(row=2, column=0, sticky="w", pady=px(4), padx=(0, px(16)))
+        self._campo(f, self.v_cfg_chave).grid(row=2, column=1, sticky="we", pady=px(4))
+        ttk.Button(f, text="Testar chave", command=self.testar_chave).grid(row=2, column=2, **larg)
         ttk.Label(f, text="Chave grátis: crie uma conta em https://account.heigit.org e gere uma chave do plano "
-                          "Standard (2.000 rotas de caminhão por dia).", foreground="#555555").grid(
-            row=2, column=1, sticky="w")
-        ttk.Button(f, text="Salvar configurações", command=self._salvar_config).grid(row=3, column=1, sticky="w", pady=12)
-        self.l_cfg = ttk.Label(f, text="", justify="left", wraplength=900)
-        self.l_cfg.grid(row=4, column=0, columnspan=3, sticky="w", pady=8)
+                          "Standard (2.000 rotas de caminhão por dia).", style="Nota.TLabel").grid(
+            row=3, column=1, columnspan=2, sticky="w")
+        ttk.Button(f, text="Salvar configurações", style="Principal.TButton", command=self._salvar_config).grid(
+            row=4, column=1, sticky="w", pady=px(14))
+        ttk.Frame(f, style="Preto.TFrame", height=px(3)).grid(row=5, column=0, columnspan=3, sticky="we", pady=px(8))
+        ttk.Label(f, text="Em uso agora", style="Secao.TLabel").grid(row=6, column=0, columnspan=3, sticky="w")
+        self.l_cfg = ttk.Label(f, text="", justify="left", wraplength=px(1180))
+        self.l_cfg.grid(row=7, column=0, columnspan=3, sticky="w", pady=px(8))
+        ttk.Frame(f, style="Preto.TFrame", height=px(3)).grid(row=8, column=0, columnspan=3, sticky="we", pady=px(8))
+        ttk.Label(f, text=f"Versão {VERSAO}", style="Secao.TLabel").grid(row=9, column=0, sticky="w")
         self.bt_atualizar = ttk.Button(f, text="Procurar atualização",
                                        command=lambda: self.procurar_atualizacao(manual=True))
-        self.bt_atualizar.grid(row=5, column=0, sticky="w", pady=8)
-        ttk.Label(f, text=f"Versão instalada: {VERSAO}").grid(row=5, column=1, sticky="w")
+        self.bt_atualizar.grid(row=9, column=1, sticky="w", pady=px(8))
 
     def _cbs_digitado(self, evento):
         if evento.char and evento.char.isprintable() or evento.keysym in ("BackSpace", "Delete"):
@@ -832,7 +868,7 @@ class App:
         self._resultado = None
         for lab in self.res.values():
             lab["text"] = "—"
-            lab["foreground"] = ""
+        self._pintar_resultado()
         if not self.params:
             return
         e, erros = self._ler_formulario()
@@ -888,11 +924,11 @@ class App:
             self.res["cte"]["text"] = fmt_brl(r["total_cte"])
             self.res["coop"]["text"] = fmt_brl(r["coop_rs"])
             self.res["gordura"]["text"] = f"{fmt_brl(r['gordura'])}  ({fmt_pct(r['gordura_pct'], 1)})"
-            self.res["gordura"]["foreground"] = COR_OK if r["gordura"] >= 0 else COR_ERRO
+            self._pintar_resultado(r["gordura"])
             self.res["total"]["text"] = fmt_brl(r["total_cliente"])
         else:
             self.res["total"]["text"] = "digite o frete final"
-        self.l_alertas["text"] = "\n".join("⚠ " + a for a in r["alertas"])
+        self.l_alertas["text"] = "\n".join(r["alertas"])
         self._resultado = (e, r, coef, piso, seguro)
 
     # -------------------------------------------------------------- salvar
@@ -1039,6 +1075,7 @@ def autoteste(relatorio):
                 raise RuntimeError(f"mensagem inesperada: {a}")
             for nome in ("showerror", "showwarning", "showinfo", "askyesno"):
                 setattr(messagebox, nome, sem_mensagem)
+            vis.preparar()
             raiz = tk.Tk()
             app = App(raiz)
             app.v_data.set("05/01/2027")
@@ -1076,11 +1113,8 @@ def main():
     import traceback
     if len(sys.argv) == 3 and sys.argv[1] == "--autoteste":
         autoteste(sys.argv[2])
+    vis.preparar()
     raiz = tk.Tk()
-    try:
-        ttk.Style().theme_use("vista" if sys.platform.startswith("win") else "clam")
-    except tk.TclError:
-        pass
 
     def erro_na_tela(exc, val, tb):
         texto = "".join(traceback.format_exception(exc, val, tb))
