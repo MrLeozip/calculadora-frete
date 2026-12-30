@@ -203,7 +203,7 @@ class Aviso(Nota):
 def secao(coluna, titulo, primeira=False):
     """Título pesado sob uma linha preta grossa. Devolve o quadro do conteúdo."""
     if not primeira:
-        ttk.Frame(coluna, style="Preto.TFrame", height=e(3)).pack(fill="x", pady=(e(8), 0))
+        ttk.Frame(coluna, style="Preto.TFrame", height=e(3)).pack(fill="x", pady=(e(5), 0))
     ttk.Label(coluna, text=titulo, style="Secao.TLabel").pack(fill="x", padx=e(14), pady=(e(5), e(2)))
     g = ttk.Frame(coluna)
     g.pack(fill="x", padx=e(14))
