@@ -1,4 +1,4 @@
-﻿CALCULADORA DE FRETE – COOPERTRAC (versão 1.3)
+﻿CALCULADORA DE FRETE – COOPERTRAC (versão 1.4)
 ================================================
 
 O programa calcula o piso ANTT da rota, quanto você precisa cobrar (ICMS e Coop por dentro),
@@ -44,7 +44,7 @@ b) Na primeira vez o programa cria a planilha Fretes_Coopertrac.xlsx nesta pasta
 2. Km: se a rota já foi salva, aparece sozinha. Se não, clique em "Buscar km na internet"
    (mostra a rota recomendada e a mais curta para caminhão) ou digite.
 3. Escolha o tipo de veículo (os eixos se preenchem sozinhos) e o tipo de carga.
-   "Composição?": Sim = cavalo + carreta do transportador (Tabela A da ANTT).
+   "Composição": Sim = cavalo + carreta do transportador (Tabela A da ANTT).
    Não = contratado só o cavalo, a carreta é do contratante (Tabela B, piso menor).
    Toco, truck e bitruck usam sempre a Tabela A.
 4. Descarga, pedágio e outros custos: marque "no frete" se o item vai dentro do frete
