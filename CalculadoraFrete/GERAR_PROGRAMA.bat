@@ -25,7 +25,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-%PY% -m PyInstaller --noconfirm --clean --onefile --windowed --name CalculadoraFrete --add-data "dados;dados" calc_frete.py
+%PY% -m PyInstaller --noconfirm --clean --onefile --windowed --name CalculadoraFrete --icon dados\icone.ico --add-data "dados;dados" calc_frete.py
 if exist "dist\CalculadoraFrete.exe" (
   copy /y "dist\CalculadoraFrete.exe" "%~dp0CalculadoraFrete.exe" >nul
   rmdir /s /q build >nul 2>nul

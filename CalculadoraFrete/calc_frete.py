@@ -271,7 +271,7 @@ class App:
         for c in range(3):
             q = ttk.Frame(f)
             q.grid(row=0, column=c * 2, sticky="nswe")
-            f.columnconfigure(c * 2, weight=1, uniform="col")
+            f.columnconfigure(c * 2, weight=(12, 12, 13)[c], uniform="col")
             q.pack_propagate(False)
             q.grid_propagate(False)
             colunas.append(q)
@@ -418,7 +418,7 @@ class App:
             quadro.columnconfigure(1, weight=1)
             self.res[chave_] = lab
 
-        botoes = ttk.Frame(col, padding=(px(14), px(10)))
+        botoes = ttk.Frame(col, padding=(px(14), px(8)))
         botoes.pack(side="bottom", fill="x")
         botoes.columnconfigure(0, weight=1)
         for c, (txt, estilo, acao) in enumerate((("Salvar no Excel", "Principal.TButton", self.salvar),
@@ -434,14 +434,14 @@ class App:
                           highlightcolor=vis.BRANCO)
         filete.pack(fill="both")
         self.l_destino = ttk.Label(filete, style="Placa.TLabel", font=f_titulo(23))
-        self.l_destino.grid(row=0, column=0, columnspan=2, sticky="w", padx=px(14), pady=(px(7), 0))
+        self.l_destino.grid(row=0, column=0, columnspan=2, sticky="w", padx=px(14), pady=(px(4), 0))
         self.l_saida = ttk.Label(filete, style="Placa.TLabel", font=f_texto(15))
-        self.l_saida.grid(row=1, column=0, columnspan=2, sticky="w", padx=px(14), pady=(0, px(6)))
+        self.l_saida.grid(row=1, column=0, columnspan=2, sticky="w", padx=px(14), pady=(0, px(3)))
         linha(filete, 2, "piso", "Piso ANTT", "Placa.TLabel", f_texto(16, True), f_titulo(18))
-        linha(filete, 3, "min_piso", "Frete mínimo pagando o piso", "Placa.TLabel", f_texto(16, True), f_titulo(18))
-        linha(filete, 4, "min_coop", "Frete mínimo com o valor acertado", "Placa.TLabel", f_texto(16, True),
+        linha(filete, 3, "min_piso", "Mínimo pagando o piso", "Placa.TLabel", f_texto(16, True), f_titulo(18))
+        linha(filete, 4, "min_coop", "Mínimo com o valor acertado", "Placa.TLabel", f_texto(16, True),
               f_titulo(18))
-        ttk.Frame(filete, style="Placa.TFrame", height=px(7)).grid(row=5, column=0)
+        ttk.Frame(filete, style="Placa.TFrame", height=px(5)).grid(row=5, column=0)
 
         conta = ttk.Frame(col, style="Conta.TFrame", padding=(0, px(6)))
         conta.pack(fill="x")
@@ -449,7 +449,7 @@ class App:
         for r, (k, rot) in enumerate((("icms", "menos ICMS"), ("coop", "menos Coop"), ("seguro", "menos seguro"),
                                       ("cooperado", "menos cooperado"),
                                       ("no_frete", "menos itens dentro do frete")), start=1):
-            linha(conta, r, k, rot, "Conta.TLabel", f_texto(15), f_texto(16), 0)
+            linha(conta, r, k, rot, "Conta.TLabel", f_texto(15), f_texto(15), 0)
 
         self.q_gordura = ttk.Frame(col, style="Gordura.TFrame", padding=(0, px(5)))
         self.q_gordura.pack(fill="x")
@@ -459,7 +459,7 @@ class App:
         conta.pack(fill="x")
         for r, (k, rot) in enumerate((("cbs", "mais CBS + IBS (por fora)"), ("cte", "Total do CT-e"),
                                       ("a_parte", "mais itens cobrados à parte"))):
-            linha(conta, r, k, rot, "Conta.TLabel", f_texto(15), f_texto(16), 0)
+            linha(conta, r, k, rot, "Conta.TLabel", f_texto(15), f_texto(15), 0)
         barra = ttk.Frame(col, style="Barra.TFrame", padding=(0, px(6)))
         barra.pack(fill="x")
         linha(barra, 0, "total", "Total a cobrar do cliente", "Barra.TLabel", f_texto(16, True), f_titulo(20))
@@ -722,8 +722,7 @@ class App:
                 self.v_ped.set(fmt_num(ped_s))
             atual = self.v_ped.get().strip()
             if ped_s is None:
-                self.l_ped["text"] = (f"Sem pedágio salvo para esta rota com {eixos} eixos. Consulte num site grátis "
-                                      "(Rotas Brasil, QualP, Sem Parar) e digite.")
+                self.l_ped["text"] = (f"Sem pedágio salvo com {eixos} eixos. Consulte: Rotas Brasil ou QualP.")
             elif atual and atual != fmt_num(ped_s):
                 self.l_ped["text"] = (f"Pedágio salvo para {eixos} eixos: {fmt_brl(ped_s)}. Você está usando outro "
                                       "valor: ao salvar, o pedágio guardado é atualizado.")

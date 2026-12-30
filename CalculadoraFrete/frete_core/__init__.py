@@ -1,2 +1,2 @@
 """Núcleo da Calculadora de Frete Coopertrac."""
-VERSAO = "1.3"
+VERSAO = "1.4"

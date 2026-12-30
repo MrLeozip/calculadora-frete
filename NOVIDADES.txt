@@ -1,3 +1,4 @@
-- Escolha do tipo de veículo (truck, carreta, bitrem, rodotrem...), que já preenche os eixos.
-- Composição veicular Sim/Não: "Não" calcula o piso de quando é contratado só o cavalo (Tabela B da ANTT).
-- Correção: carga sem coeficiente para o nº de eixos nem abaixo dele agora usa o nº superior, como manda a ANTT.
+- Visual novo: o resultado virou uma placa de rodovia e a gordura fica em destaque (amarela quando sobra, vermelha quando falta).
+- Desenho do veículo com os eixos; a carreta fica tracejada quando é contratado só o cavalo.
+- Letra nítida em telas com zoom e tamanho ajustado à tela.
+- As contas não mudaram.

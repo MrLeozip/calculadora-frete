@@ -40,7 +40,7 @@ jobs:
         working-directory: CalculadoraFrete
         run: |
           printf 'API = "https://api.github.com"\nREPO = "%s"\n' "$GITHUB_REPOSITORY" > frete_core/_repo.py
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name CalculadoraFrete --add-data "dados;dados" calc_frete.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name CalculadoraFrete --icon dados/icone.ico --add-data "dados;dados" calc_frete.py
       - name: Autoteste do .exe no Windows
         working-directory: CalculadoraFrete/dist
         run: |

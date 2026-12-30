@@ -17,7 +17,7 @@ VERMELHO = "#B3141E"
 CINZA = "#454545"        # texto de apoio
 CINZA_CLARO = "#A9ABA8"
 
-LARGURA, ALTURA = 1240, 672      # tamanho de projeto, em px a 100%
+LARGURA, ALTURA = 1240, 712      # tamanho de projeto, em px a 100%
 _esc = 1.0
 _titulo = _texto = "Arial"
 
@@ -67,6 +67,11 @@ def aplicar(raiz):
     raiz.geometry(f"{w}x{h}+{max(0, (tela_w - w) // 2)}+{max(0, int((tela_h - barras - h) // 2))}")
     raiz.minsize(min(w, tela_w), e(ALTURA - 12))
     raiz.configure(bg=CONCRETO)
+    try:
+        raiz._icone = tk.PhotoImage(master=raiz, file=os.path.join(pasta_recursos(), "dados", "icone.png"))
+        raiz.iconphoto(True, raiz._icone)
+    except tk.TclError:
+        pass
     for k, v in (("font", f_texto()), ("background", BRANCO), ("foreground", PRETO),
                  ("selectBackground", AMARELO), ("selectForeground", PRETO), ("borderWidth", 0)):
         raiz.option_add(f"*TCombobox*Listbox.{k}", v)
@@ -102,8 +107,8 @@ def aplicar(raiz):
               focuscolor=[("focus", letra)], relief=[("pressed", "solid")],
               lightcolor=[("pressed", PRETO)], darkcolor=[("pressed", PRETO)])
     botao("TButton", BRANCO, PRETO, f_texto(15, True), (e(10), e(3)))
-    botao("Principal.TButton", AMARELO, PRETO, f_titulo(17), (e(10), e(9)))
-    botao("Alto.TButton", BRANCO, PRETO, f_texto(15, True), (e(10), e(11)))
+    botao("Principal.TButton", AMARELO, PRETO, f_titulo(16), (e(8), e(7)))
+    botao("Alto.TButton", BRANCO, PRETO, f_texto(15, True), (e(8), e(8)))
 
     # escolha lado a lado (Sim | Não): o escolhido fica preto
     s.layout("Chave.TRadiobutton", [("Button.border", {"sticky": "nswe", "border": "1", "children": [
