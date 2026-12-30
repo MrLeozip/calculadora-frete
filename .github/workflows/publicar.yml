@@ -29,6 +29,10 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Start-Sleep 3
           python tests/foto_windows.py fotos
+          Set-DisplayResolution -Width 1366 -Height 768 -Force
+          Start-Sleep 3
+          $env:CALCFRETE_ZOOM="1"; python tests/foto_windows.py fotos 1366
+          $env:CALCFRETE_ZOOM="1.25"; python tests/foto_windows.py fotos 1366-125
       - name: Guardar as fotos no ramo de prévia
         if: github.ref_name == 'previa'
         run: |

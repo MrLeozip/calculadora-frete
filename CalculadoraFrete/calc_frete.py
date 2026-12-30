@@ -570,7 +570,7 @@ class App:
             self.v_ibs.set(fmt_num(self.params["ibs"] * 100, 2) if vale else "0")
         if forcar:
             self.v_cbs_base.set(self.params["cbs_na_base_icms"])
-        self.l_cbs["text"] = ((f"Automático: carga a partir de {inicio:%d/%m/%Y} paga CBS/IBS."
+        self.l_cbs["text"] = ((f"Automático: carga a partir de {inicio:%d/%m/%Y}."
                                if vale else f"Carga antes de {inicio:%d/%m/%Y}: sem CBS/IBS.")
                               + ("" if self._cbs_auto else "  (você alterou)"))
 
