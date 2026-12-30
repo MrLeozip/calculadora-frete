@@ -174,6 +174,7 @@ def _caixa(raiz, n, b, marcada, fundo):
 
 class Nota(ttk.Label):
     """Texto de apoio que quebra a linha conforme a largura disponível."""
+    folga = 4
 
     def __init__(self, master, **kw):
         kw.setdefault("style", "Nota.TLabel")
@@ -182,7 +183,7 @@ class Nota(ttk.Label):
         master.bind("<Configure>", self._ajustar, add="+")
 
     def _ajustar(self, _ev=None):
-        larg = self.master.winfo_width() - e(4)
+        larg = self.master.winfo_width() - e(self.folga)
         if larg > 50 and abs(larg - self._larg) > 2:
             self._larg = larg
             self.configure(wraplength=larg)
@@ -190,6 +191,7 @@ class Nota(ttk.Label):
 
 class Aviso(Nota):
     """Some da tela quando não há texto. Precisa ser posicionado com grid."""
+    folga = 32
 
     def __setitem__(self, chave, valor):
         super().__setitem__(chave, valor)

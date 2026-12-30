@@ -418,7 +418,7 @@ class App:
             quadro.columnconfigure(1, weight=1)
             self.res[chave_] = lab
 
-        botoes = ttk.Frame(col, padding=(px(14), px(8)))
+        botoes = ttk.Frame(col, padding=(px(14), px(7)))
         botoes.pack(side="bottom", fill="x")
         botoes.columnconfigure(0, weight=1)
         for c, (txt, estilo, acao) in enumerate((("Salvar no Excel", "Principal.TButton", self.salvar),
@@ -428,7 +428,7 @@ class App:
                 row=0, column=c, sticky="nswe", padx=(px(8) if c else 0, 0))
 
         # a placa: verde, com o filete branco das placas de rodovia
-        placa = ttk.Frame(col, style="Placa.TFrame", padding=px(7))
+        placa = ttk.Frame(col, style="Placa.TFrame", padding=px(6))
         placa.pack(fill="x")
         filete = tk.Frame(placa, bg=vis.VERDE, highlightthickness=px(3), highlightbackground=vis.BRANCO,
                           highlightcolor=vis.BRANCO)
@@ -443,7 +443,7 @@ class App:
               f_titulo(18))
         ttk.Frame(filete, style="Placa.TFrame", height=px(5)).grid(row=5, column=0)
 
-        conta = ttk.Frame(col, style="Conta.TFrame", padding=(0, px(6)))
+        conta = ttk.Frame(col, style="Conta.TFrame", padding=(0, px(3)))
         conta.pack(fill="x")
         linha(conta, 0, "final", "Frete final cobrado", "Conta.TLabel", f_texto(15, True), f_texto(16, True), 0)
         for r, (k, rot) in enumerate((("icms", "menos ICMS"), ("coop", "menos Coop"), ("seguro", "menos seguro"),
@@ -451,16 +451,16 @@ class App:
                                       ("no_frete", "menos itens dentro do frete")), start=1):
             linha(conta, r, k, rot, "Conta.TLabel", f_texto(15), f_texto(15), 0)
 
-        self.q_gordura = ttk.Frame(col, style="Gordura.TFrame", padding=(0, px(5)))
+        self.q_gordura = ttk.Frame(col, style="Gordura.TFrame", padding=(0, px(4)))
         self.q_gordura.pack(fill="x")
         linha(self.q_gordura, 0, "gordura", "Gordura", "Gordura.TLabel", f_titulo(20), f_titulo(24))
 
-        conta = ttk.Frame(col, style="Conta.TFrame", padding=(0, px(6)))
+        conta = ttk.Frame(col, style="Conta.TFrame", padding=(0, px(3)))
         conta.pack(fill="x")
         for r, (k, rot) in enumerate((("cbs", "mais CBS + IBS (por fora)"), ("cte", "Total do CT-e"),
                                       ("a_parte", "mais itens cobrados à parte"))):
             linha(conta, r, k, rot, "Conta.TLabel", f_texto(15), f_texto(15), 0)
-        barra = ttk.Frame(col, style="Barra.TFrame", padding=(0, px(6)))
+        barra = ttk.Frame(col, style="Barra.TFrame", padding=(0, px(4)))
         barra.pack(fill="x")
         linha(barra, 0, "total", "Total a cobrar do cliente", "Barra.TLabel", f_texto(16, True), f_titulo(20))
 
